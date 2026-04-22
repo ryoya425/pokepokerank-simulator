@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ランクポイント シミュレーター</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --panel: #141b34;
+      --panel2: #1b2445;
+      --text: #f3f5ff;
+      --muted: #aab3d6;
+      --border: #2b376a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; padding: 24px;
+      font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans JP", sans-serif;
+      background: linear-gradient(180deg, var(--bg), #0f1530 60%, #0b1020);
+      color: var(--text);
+    }
+    .wrap { max-width: 1100px; margin: 0 auto; }
+    .grid { display: grid; grid-template-columns: 360px 1fr; gap: 18px; }
+    .card {
+      background: linear-gradient(180deg, var(--panel), var(--panel2));
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+    }
+    h1 { margin-top: 0; }
+    .sub { color: var(--muted); margin-bottom: 18px; }
+    .field { margin-bottom: 12px; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    label { display: block; color: var(--muted); font-size: 13px; margin-bottom: 6px; }
+    input, select, button {
+      width: 100%; padding: 11px 12px; border-radius: 12px;
+      border: 1px solid var(--border); background: #0e1430; color: var(--text);
+      font-size: 15px;
+    }
+    button { cursor: pointer; font-weight: 700; }
+    .btn { background: linear-gradient(180deg, #3d67ff, #2f56e6); border: none; }
+    .btn2 { margin-top: 8px; background: linear-gradient(180deg, #23315d, #1b2445); }
+    .pill-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .pill {
+      background: #0e1430; border: 1px solid var(--border);
+      border-radius: 16px; padding: 12px;
+    }
+    .k { color: var(--muted); font-size: 12px; margin-bottom: 4px; }
+    .v { font-size: 22px; font-weight: 800; }
+    .note, .small { color: var(--muted); font-size: 13px; }
+    canvas {
+      width: 100%; height: 330px; background: rgba(8, 12, 27, 0.5);
+      border: 1px solid var(--border); border-radius: 16px;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { padding: 8px; border-bottom: 1px solid var(--border); text-align: right; }
+    th:first-child, td:first-child { text-align: left; }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+      .pill-grid { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>ランクポイント シミュレーター</h1>
+    <div class="sub">勝率と加点ルールから、必要試合数・到達率・最終pt分布をざっくり見積もるブラウザ版です。</div>
+
+    <div class="grid">
+      <div class="card">
+        <h2>入力</h2>
+
+        <div class="field row">
+          <div>
+            <label for="startPt">現在pt</label>
+            <input id="startPt" type="number" value="1034">
+          </div>
+          <div>
+            <label for="targetPt">目標pt</label>
+            <input id="targetPt" type="number" value="1454">
+          </div>
+        </div>
+
+        <div class="field row">
+          <div>
+            <label for="winRate">勝率 (%)</label>
+            <input id="winRate" type="number" step="0.1" min="0" max="100" value="52">
+          </div>
+          <div>
+            <label for="gameMinutes">1試合の分数</label>
+            <input id="gameMinutes" type="number" step="0.1" min="0.5" value="6">
+          </div>
+        </div>
+
+        <div class="field row">
+          <div>
+            <label for="fixedGames">固定試合数</label>
+            <input id="fixedGames" type="number" min="1" value="200">
+          </div>
+          <div>
+            <label for="trials">シミュレーション回数</label>
+            <select id="trials">
+              <option value="1000">1000</option>
+              <option value="3000" selected>3000</option>
+              <option value="5000">5000</option>
+              <option value="10000">10000</option>
+            </select>
+          </div>
+        </div>
+
+        <h2>ポイント加点ルール</h2>
+        <div class="field row">
+          <div>
+            <label for="w1">1連勝目</label>
+            <input id="w1" type="number" value="10">
+          </div>
+          <div>
+            <label for="w2">2連勝目</label>
+            <input id="w2" type="number" value="13">
+          </div>
+        </div>
+        <div class="field row">
+          <div>
+            <label for="w3">3連勝目</label>
+            <input id="w3" type="number" value="16">
+          </div>
+          <div>
+            <label for="w4">4連勝目</label>
+            <input id="w4" type="number" value="19">
+          </div>
+        </div>
+        <div class="field row">
+          <div>
+            <label for="w5">5連勝目以降</label>
+            <input id="w5" type="number" value="22">
+          </div>
+          <div>
+            <label for="losePts">負け</label>
+            <input id="losePts" type="number" value="-10">
+          </div>
+        </div>
+
+        <button class="btn" id="runBtn">シミュレーション実行</button>
+        <button class="btn2" id="sampleBtn">サンプル条件に戻す</button>
+
+        <div class="note" style="margin-top:10px;">
+          前提：各試合は独立、勝率一定、連敗でのティルト・フリーズ負け・相性差は未考慮です。
+        </div>
+      </div>
+
+      <div>
+        <div class="card" style="margin-bottom:18px;">
+          <h2>主要結果</h2>
+          <div class="pill-grid">
+            <div class="pill"><div class="k">必要pt</div><div class="v" id="needPts">-</div></div>
+            <div class="pill"><div class="k">理論期待pt / 試合</div><div class="v" id="evPerGame">-</div></div>
+            <div class="pill"><div class="k">理論必要試合数</div><div class="v" id="roughGames">-</div></div>
+            <div class="pill"><div class="k">理論必要時間</div><div class="v" id="roughHours">-</div></div>
+            <div class="pill"><div class="k">固定試合後 到達率</div><div class="v" id="reachRate">-</div></div>
+            <div class="pill"><div class="k">固定試合後 平均pt</div><div class="v" id="meanFinal">-</div></div>
+          </div>
+          <div class="small" id="statusText" style="margin-top:10px;"></div>
+        </div>
+
+        <div class="card" style="margin-bottom:18px;">
+          <h2>固定試合後の最終pt分布</h2>
+          <canvas id="histCanvas" width="900" height="330"></canvas>
+          <div class="note">赤線が目標ptです。</div>
+        </div>
+
+        <div class="card">
+          <h2>サマリー</h2>
+          <table>
+            <tbody>
+              <tr><th>中央値（固定試合後）</th><td id="medianFinal">-</td></tr>
+              <tr><th>10%点</th><td id="p10Final">-</td></tr>
+              <tr><th>25%点</th><td id="p25Final">-</td></tr>
+              <tr><th>75%点</th><td id="p75Final">-</td></tr>
+              <tr><th>90%点</th><td id="p90Final">-</td></tr>
+              <tr><th>目標到達までの平均試合数</th><td id="mcMeanGames">-</td></tr>
+              <tr><th>目標到達までの中央値</th><td id="mcMedianGames">-</td></tr>
+              <tr><th>目標到達までの75%点</th><td id="mcP75Games">-</td></tr>
+            </tbody>
+          </table>
+          <div class="note" style="margin-top:10px;">このHTMLファイルをそのまま配布するか、Webに置けばURL共有できます。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+function getNum(id) { return Number(document.getElementById(id).value); }
+function fmt1(x) { return Number(x).toFixed(1); }
+
+function percentile(sortedArr, p) {
+  if (sortedArr.length === 0) return NaN;
+  const idx = Math.min(sortedArr.length - 1, Math.max(0, Math.floor((sortedArr.length - 1) * p)));
+  return sortedArr[idx];
+}
+
+function winPoints(streak, rules) {
+  if (streak <= 1) return rules.w1;
+  if (streak === 2) return rules.w2;
+  if (streak === 3) return rules.w3;
+  if (streak === 4) return rules.w4;
+  return rules.w5;
+}
+
+// 定常分布ベースの期待値
+function exactExpectedPointsPerGame(p, rules, maxStreak = 300) {
+  if (p <= 0) return rules.losePts;
+  if (p >= 1) return rules.w5;
+  let sum = 0;
+  const pi0 = 1 - p;
+  sum += pi0 * (p * winPoints(1, rules) + (1 - p) * rules.losePts);
+  for (let k = 1; k <= maxStreak; k++) {
+    const pik = (1 - p) * Math.pow(p, k);
+    const afterWinStreak = k + 1;
+    sum += pik * (p * winPoints(afterWinStreak, rules) + (1 - p) * rules.losePts);
+  }
+  return sum;
+}
+
+function simulateOneFixedGames(p, startPt, nGames, targetPt, rules) {
+  let pt = startPt;
+  let streak = 0;
+  for (let i = 0; i < nGames; i++) {
+    if (Math.random() < p) {
+      streak += 1;
+      pt += winPoints(streak, rules);
+    } else {
+      pt += rules.losePts;
+      streak = 0;
+    }
+  }
+  return { finalPt: pt, reached: pt >= targetPt };
+}
+
+function simulateOneToTarget(p, startPt, targetPt, rules, cap = 20000) {
+  let pt = startPt, streak = 0, games = 0;
+  while (pt < targetPt && games < cap) {
+    games += 1;
+    if (Math.random() < p) {
+      streak += 1;
+      pt += winPoints(streak, rules);
+    } else {
+      pt += rules.losePts;
+      streak = 0;
+    }
+  }
+  return games;
+}
+
+function histogram(data, bins) {
+  const min = Math.min(...data);
+  const max = Math.max(...data);
+  const width = Math.max(1, Math.ceil((max - min + 1) / bins));
+  const counts = Array(bins).fill(0);
+  for (const x of data) {
+    let idx = Math.floor((x - min) / width);
+    if (idx >= bins) idx = bins - 1;
+    if (idx < 0) idx = 0;
+    counts[idx]++;
+  }
+  return { min, max, width, counts };
+}
+
+function drawHistogram(canvas, data, targetPt) {
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#0b1020";
+  ctx.fillRect(0, 0, W, H);
+  if (!data.length) return;
+
+  const padL = 52, padR = 20, padT = 20, padB = 40;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  const hist = histogram(data, 28);
+  const maxCount = Math.max(...hist.counts, 1);
+
+  ctx.strokeStyle = "#2b376a";
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + plotH * i / 4;
+    ctx.beginPath();
+    ctx.moveTo(padL, y);
+    ctx.lineTo(padL + plotW, y);
+    ctx.stroke();
+    ctx.fillStyle = "#aab3d6";
+    ctx.font = "12px system-ui";
+    const v = Math.round(maxCount * (1 - i / 4));
+    ctx.fillText(String(v), 8, y + 4);
+  }
+
+  const barW = plotW / hist.counts.length;
+  for (let i = 0; i < hist.counts.length; i++) {
+    const c = hist.counts[i];
+    const h = (c / maxCount) * plotH;
+    const x = padL + i * barW + 1;
+    const y = padT + plotH - h;
+    ctx.fillStyle = "#7aa2ff";
+    ctx.fillRect(x, y, Math.max(1, barW - 2), h);
+  }
+
+  const allMin = hist.min;
+  const allMax = hist.min + hist.width * hist.counts.length;
+  const tx = padL + ((targetPt - allMin) / (allMax - allMin)) * plotW;
+  if (isFinite(tx)) {
+    ctx.strokeStyle = "#ff8f8f";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(tx, padT);
+    ctx.lineTo(tx, padT + plotH);
+    ctx.stroke();
+    ctx.fillStyle = "#ff8f8f";
+    ctx.font = "12px system-ui";
+    ctx.fillText("目標pt", Math.min(tx + 6, W - 50), padT + 14);
+  }
+
+  ctx.strokeStyle = "#2b376a";
+  ctx.beginPath();
+  ctx.moveTo(padL, padT + plotH);
+  ctx.lineTo(padL + plotW, padT + plotH);
+  ctx.stroke();
+
+  ctx.fillStyle = "#aab3d6";
+  ctx.font = "12px system-ui";
+  ctx.fillText(String(hist.min), padL, H - 12);
+  ctx.fillText(String(Math.round((hist.min + hist.max) / 2)), padL + plotW / 2 - 15, H - 12);
+  ctx.fillText(String(hist.max), padL + plotW - 30, H - 12);
+}
+
+function runSimulation() {
+  const startPt = getNum("startPt");
+  const targetPt = getNum("targetPt");
+  const p = getNum("winRate") / 100;
+  const fixedGames = getNum("fixedGames");
+  const gameMinutes = getNum("gameMinutes");
+  const trials = getNum("trials");
+
+  const rules = {
+    w1: getNum("w1"),
+    w2: getNum("w2"),
+    w3: getNum("w3"),
+    w4: getNum("w4"),
+    w5: getNum("w5"),
+    losePts: getNum("losePts")
+  };
+
+  const needPts = targetPt - startPt;
+  document.getElementById("needPts").textContent = String(needPts);
+
+  const ev = exactExpectedPointsPerGame(p, rules);
+  document.getElementById("evPerGame").textContent = fmt1(ev);
+
+  if (ev > 0 && needPts > 0) {
+    const roughGames = needPts / ev;
+    const roughHours = roughGames * gameMinutes / 60;
+    document.getElementById("roughGames").textContent = String(Math.ceil(roughGames));
+    document.getElementById("roughHours").textContent = fmt1(roughHours) + "h";
+  } else if (needPts <= 0) {
+    document.getElementById("roughGames").textContent = "0";
+    document.getElementById("roughHours").textContent = "0.0h";
+  } else {
+    document.getElementById("roughGames").textContent = "∞";
+    document.getElementById("roughHours").textContent = "∞";
+  }
+
+  const finalPts = [];
+  let reached = 0;
+  for (let i = 0; i < trials; i++) {
+    const r = simulateOneFixedGames(p, startPt, fixedGames, targetPt, rules);
+    finalPts.push(r.finalPt);
+    if (r.reached) reached++;
+  }
+  finalPts.sort((a, b) => a - b);
+
+  const meanFinal = finalPts.reduce((a, b) => a + b, 0) / finalPts.length;
+  const medianFinal = percentile(finalPts, 0.5);
+  const p10Final = percentile(finalPts, 0.10);
+  const p25Final = percentile(finalPts, 0.25);
+  const p75Final = percentile(finalPts, 0.75);
+  const p90Final = percentile(finalPts, 0.90);
+  const reachRate = reached / trials;
+
+  document.getElementById("reachRate").textContent = (reachRate * 100).toFixed(1) + "%";
+  document.getElementById("meanFinal").textContent = fmt1(meanFinal);
+  document.getElementById("medianFinal").textContent = String(medianFinal);
+  document.getElementById("p10Final").textContent = String(p10Final);
+  document.getElementById("p25Final").textContent = String(p25Final);
+  document.getElementById("p75Final").textContent = String(p75Final);
+  document.getElementById("p90Final").textContent = String(p90Final);
+
+  drawHistogram(document.getElementById("histCanvas"), finalPts, targetPt);
+
+  const targetTrials = Math.min(2000, trials);
+  const gamesToTarget = [];
+  for (let i = 0; i < targetTrials; i++) {
+    gamesToTarget.push(simulateOneToTarget(p, startPt, targetPt, rules));
+  }
+  gamesToTarget.sort((a, b) => a - b);
+  const meanGames = gamesToTarget.reduce((a, b) => a + b, 0) / gamesToTarget.length;
+  const medianGames = percentile(gamesToTarget, 0.5);
+  const p75Games = percentile(gamesToTarget, 0.75);
+
+  document.getElementById("mcMeanGames").textContent = fmt1(meanGames);
+  document.getElementById("mcMedianGames").textContent = String(medianGames);
+  document.getElementById("mcP75Games").textContent = String(p75Games);
+
+  let status = "";
+  if (needPts <= 0) {
+    status = "すでに目標到達済みです。";
+  } else if (reachRate >= 0.8) {
+    status = "かなり現実的です。固定試合数での到達率は高めです。";
+  } else if (reachRate >= 0.5) {
+    status = "五分以上です。試合数を少し増やすか、勝率を少し上げるとかなり楽になります。";
+  } else if (reachRate >= 0.2) {
+    status = "やや厳しめです。固定試合数の増加か、勝率改善が必要です。";
+  } else {
+    status = "かなり厳しめです。必要試合数の再確認がおすすめです。";
+  }
+  if (ev <= 0 && needPts > 0) {
+    status += " この勝率だと理論期待値が非正です。";
+  }
+  document.getElementById("statusText").textContent = status;
+}
+
+document.getElementById("runBtn").addEventListener("click", runSimulation);
+document.getElementById("sampleBtn").addEventListener("click", () => {
+  document.getElementById("startPt").value = 1034;
+  document.getElementById("targetPt").value = 1454;
+  document.getElementById("winRate").value = 52;
+  document.getElementById("gameMinutes").value = 6;
+  document.getElementById("fixedGames").value = 200;
+  document.getElementById("trials").value = 3000;
+  document.getElementById("w1").value = 10;
+  document.getElementById("w2").value = 13;
+  document.getElementById("w3").value = 16;
+  document.getElementById("w4").value = 19;
+  document.getElementById("w5").value = 22;
+  document.getElementById("losePts").value = -10;
+  runSimulation();
+});
+
+runSimulation();
+</script>
+</body>
+</html>
